@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AXIS IIT/NEET — Lead Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<!-- Supabase JS client via CDN -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --bg:#0a0c10; --surface:#111318; --surface2:#181b23;
+  --border:#1e2330; --accent:#4f8ef7; --accent2:#00e5a0;
+  --accent3:#ff6b4a; --accent4:#f7c94f; --text:#e8eaf0;
+  --text2:#8890a4; --text3:#4a5068;
+  --font-d:'Syne',sans-serif; --font-m:'DM Mono',monospace;
+  --r:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--font-d);min-height:100vh;overflow-x:hidden;}
+.noise{position:fixed;inset:0;opacity:.03;pointer-events:none;z-index:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+.app{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:20px 16px;}
+
+/* ── LOGIN ── */
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
+.login-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:32px;width:100%;max-width:380px;}
+.login-logo{font-size:11px;font-family:var(--font-m);color:var(--accent2);letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px;}
+.login-title{font-size:24px;font-weight:800;margin-bottom:4px;}
+.login-title span{color:var(--accent);}
+.login-sub{font-size:13px;color:var(--text2);margin-bottom:24px;}
+.login-form{display:flex;flex-direction:column;gap:12px;}
+.login-error{background:#2d1010;border:1px solid #3d1a1a;border-radius:8px;padding:10px 14px;font-size:12px;color:var(--accent3);display:none;}
+
+/* ── HEADER ── */
+.header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px;flex-wrap:wrap;}
+.logo{font-size:11px;font-family:var(--font-m);color:var(--accent2);letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px;}
+.title{font-size:26px;font-weight:800;letter-spacing:-.02em;}
+.title span{color:var(--accent);}
+.date-badge{font-family:var(--font-m);font-size:11px;color:var(--text3);margin-top:4px;}
+.header-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.user-pill{font-size:11px;font-family:var(--font-m);color:var(--text2);background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:4px 12px;}
+
+/* ── NAV ── */
+.nav{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:4px;margin-bottom:20px;flex-wrap:wrap;}
+.nav-btn{font-family:var(--font-d);font-size:12px;font-weight:600;padding:7px 14px;border-radius:7px;border:none;background:transparent;color:var(--text2);cursor:pointer;transition:all .15s;}
+.nav-btn:hover{color:var(--text);background:var(--surface2);}
+.nav-btn.active{background:var(--accent);color:#fff;}
+
+/* ── PANELS ── */
+.panel{display:none;animation:fi .2s ease;}
+.panel.show{display:block;}
+@keyframes fi{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── KPI ── */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:20px;}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px;position:relative;overflow:hidden;}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.kpi.k1::before{background:var(--accent);}  .kpi.k2::before{background:var(--accent2);}
+.kpi.k3::before{background:var(--accent4);} .kpi.k4::before{background:var(--accent3);}
+.kpi.k5::before{background:#b06ef7;}
+.kpi-n{font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1;}
+.kpi.k1 .kpi-n{color:var(--accent);}   .kpi.k2 .kpi-n{color:var(--accent2);}
+.kpi.k3 .kpi-n{color:var(--accent4);}  .kpi.k4 .kpi-n{color:var(--accent3);}
+.kpi.k5 .kpi-n{color:#b06ef7;}
+.kpi-l{font-size:10px;color:var(--text3);margin-top:4px;font-family:var(--font-m);text-transform:uppercase;letter-spacing:.06em;}
+
+/* ── LAYOUT ── */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+@media(max-width:620px){.grid2{grid-template-columns:1fr;}}
+
+/* ── CARD ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px;}
+.card-title{font-size:11px;font-family:var(--font-m);color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px;}
+.card-title span{color:var(--accent2);margin-left:6px;}
+
+/* ── FUNNEL ── */
+.funnel{display:flex;flex-direction:column;gap:6px;}
+.f-row{display:flex;align-items:center;gap:10px;}
+.f-bar-wrap{flex:1;height:26px;background:var(--surface2);border-radius:5px;overflow:hidden;}
+.f-bar{height:100%;border-radius:5px;display:flex;align-items:center;padding-left:10px;font-size:11px;font-family:var(--font-m);color:#fff;font-weight:500;transition:width .6s cubic-bezier(.23,1,.32,1);}
+.f-label{font-size:11px;color:var(--text2);min-width:110px;font-family:var(--font-m);}
+.f-count{font-size:12px;font-weight:700;min-width:24px;text-align:right;font-family:var(--font-m);}
+
+/* ── PIPELINE ── */
+.pipeline{display:flex;flex-direction:column;gap:6px;}
+.pipe-stage{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;display:flex;align-items:center;gap:10px;}
+.pipe-icon{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;}
+.pipe-name{font-size:12px;font-weight:600;flex:1;}
+.pipe-n{font-size:18px;font-weight:800;font-family:var(--font-m);}
+.pipe-pct{font-size:10px;font-family:var(--font-m);color:var(--text3);}
+
+/* ── TABLE ── */
+.tbl{width:100%;border-collapse:collapse;font-size:12px;}
+.tbl th{font-family:var(--font-m);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);}
+.tbl td{padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text2);vertical-align:middle;}
+.tbl tr:last-child td{border-bottom:none;}
+.tbl tr:hover td{background:var(--surface2);}
+.tbl .name{color:var(--text);font-weight:600;}
+
+/* ── BADGE ── */
+.badge{display:inline-block;font-size:10px;font-family:var(--font-m);padding:2px 8px;border-radius:4px;font-weight:500;}
+.b-knocked{background:#1a2540;color:var(--accent);}
+.b-talked{background:#1a2d25;color:var(--accent2);}
+.b-number{background:#2d2a10;color:var(--accent4);}
+.b-demo{background:#251a30;color:#b06ef7;}
+.b-attended{background:#2a1e10;color:#ff9f4a;}
+.b-enrolled{background:#2d1a10;color:var(--accent3);}
+.b-cold{background:#1e1e24;color:var(--text3);}
+
+/* ── FORM ── */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+@media(max-width:500px){.form-grid{grid-template-columns:1fr;}}
+.form-group{display:flex;flex-direction:column;gap:4px;}
+.form-group.full{grid-column:1/-1;}
+label{font-size:10px;font-family:var(--font-m);color:var(--text3);text-transform:uppercase;letter-spacing:.08em;}
+input,select,textarea{background:var(--surface2);border:1px solid var(--border);border-radius:7px;color:var(--text);font-family:var(--font-d);font-size:13px;padding:9px 12px;outline:none;transition:border .15s;width:100%;}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);}
+select option{background:var(--surface2);}
+textarea{resize:vertical;min-height:60px;}
+
+/* ── BUTTONS ── */
+.btn{font-family:var(--font-d);font-weight:700;font-size:13px;padding:10px 20px;border-radius:8px;border:none;cursor:pointer;transition:all .15s;letter-spacing:.01em;}
+.btn-primary{background:var(--accent);color:#fff;}
+.btn-primary:hover{background:#3d7df0;}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;}
+.btn-secondary{background:var(--surface2);color:var(--text2);border:1px solid var(--border);}
+.btn-secondary:hover{color:var(--text);}
+.btn-sm{font-size:11px;padding:5px 12px;border-radius:6px;}
+.btn-danger{background:#2d1010;color:var(--accent3);border:1px solid #3d1a1a;}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;}
+
+/* ── SECTOR GRID ── */
+.sector-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;}
+.sector-tile{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 8px;text-align:center;cursor:pointer;transition:all .15s;}
+.sector-tile:hover{border-color:var(--accent);transform:translateY(-1px);}
+.sector-tile.active{border-color:var(--accent2);background:#0d2318;}
+.s-dot{width:6px;height:6px;border-radius:50%;margin:0 auto 5px;}
+.dot-high{background:var(--accent3);}
+.dot-mid{background:var(--accent4);}
+.dot-low{background:var(--accent2);}
+.dot-none{background:var(--text3);}
+.s-name{font-size:11px;font-weight:700;color:var(--text);margin-bottom:2px;}
+.s-count{font-size:10px;font-family:var(--font-m);color:var(--text3);}
+
+/* ── MISC ── */
+.chart-wrap{position:relative;height:180px;}
+.alert{background:var(--surface2);border:1px solid var(--border);border-left:3px solid var(--accent4);border-radius:var(--r);padding:10px 14px;font-size:12px;color:var(--text2);margin-bottom:14px;}
+.empty{text-align:center;padding:32px;color:var(--text3);font-size:13px;}
+.loading{text-align:center;padding:20px;color:var(--text3);font-size:13px;font-family:var(--font-m);}
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;margin-right:8px;vertical-align:middle;}
+@keyframes spin{to{transform:rotate(360deg)}}
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+</style>
+</head>
+<body>
+<div class="noise"></div>
+
+<!-- ══════════════════ LOGIN SCREEN ══════════════════ -->
+<div id="login-screen" class="login-wrap">
+  <div class="login-card">
+    <div class="login-logo">AXIS IIT/NEET</div>
+    <div class="login-title">Lead <span>Tracker</span></div>
+    <div class="login-sub">Sign in to access the team dashboard</div>
+    <div class="login-error" id="login-error"></div>
+    <div class="login-form">
+      <div class="form-group">
+        <label>Email</label>
+        <input id="li-email" type="email" placeholder="you@email.com" onkeydown="if(event.key==='Enter')loginUser()">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input id="li-pass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')loginUser()">
+      </div>
+      <button class="btn btn-primary" id="login-btn" onclick="loginUser()">Sign In</button>
+      <button class="btn btn-secondary" onclick="toggleSignup()">Create account</button>
+    </div>
+    <div id="signup-section" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
+      <div class="form-group" style="margin-bottom:10px;">
+        <label>Your Name</label>
+        <input id="su-name" type="text" placeholder="Aditya Gajbhiye">
+      </div>
+      <button class="btn btn-primary" style="width:100%" onclick="signupUser()">Register</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ MAIN APP ══════════════════ -->
+<div id="main-app" style="display:none">
+<div class="app">
+  <div class="header">
+    <div>
+      <div class="logo">AXIS IIT/NEET</div>
+      <div class="title">Lead <span>Tracker</span></div>
+      <div class="date-badge" id="datebadge"></div>
+    </div>
+    <div class="header-right">
+      <div class="user-pill" id="user-pill"></div>
+      <button class="btn btn-secondary btn-sm" onclick="exportCSV()">Export CSV</button>
+      <button class="btn btn-primary btn-sm" onclick="setNav('add')">+ Add Lead</button>
+      <button class="btn btn-secondary btn-sm" onclick="logoutUser()">Logout</button>
+    </div>
+  </div>
+
+  <div class="nav">
+    <button class="nav-btn active" onclick="setNav('dashboard')">Dashboard</button>
+    <button class="nav-btn" onclick="setNav('leads')">All Leads</button>
+    <button class="nav-btn" onclick="setNav('sectors')">Sectors</button>
+    <button class="nav-btn" onclick="setNav('add')">Add Lead</button>
+    <button class="nav-btn" onclick="setNav('daily')">Daily Log</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="panel show" id="panel-dashboard">
+    <div class="kpi-row" id="kpi-row"></div>
+    <div class="grid2">
+      <div class="card"><div class="card-title">Admission Funnel</div><div class="funnel" id="funnel"></div></div>
+      <div class="card"><div class="card-title">Pipeline by Stage</div><div class="pipeline" id="pipeline"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><div class="card-title">Leads by Sector</div><div class="chart-wrap"><canvas id="sectorChart"></canvas></div></div>
+      <div class="card"><div class="card-title">Activity This Week</div><div id="weekActivity"></div></div>
+    </div>
+    <div class="card"><div class="card-title">Recent Leads</div><div id="recent-table"></div></div>
+  </div>
+
+  <!-- ALL LEADS -->
+  <div class="panel" id="panel-leads">
+    <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+      <input id="search-input" type="text" placeholder="Search name, sector, phone..." style="flex:1;min-width:180px;" oninput="renderLeads()">
+      <select id="filter-status" onchange="renderLeads()" style="min-width:140px;">
+        <option value="">All Statuses</option>
+        <option>Knocked</option><option>Talked</option><option>Number Collected</option>
+        <option>Demo Invited</option><option>Demo Attended</option><option>Enrolled</option><option>Cold</option>
+      </select>
+      <select id="filter-sector" onchange="renderLeads()" style="min-width:120px;"><option value="">All Sectors</option></select>
+    </div>
+    <div class="card"><div id="leads-table-wrap"><div class="loading"><span class="spinner"></span>Loading...</div></div></div>
+  </div>
+
+  <!-- SECTORS -->
+  <div class="panel" id="panel-sectors">
+    <div class="alert">📍 Click a sector tile to filter leads. Red = 4+ leads, Yellow = 2–3, Green = 1.</div>
+    <div class="card" style="margin-bottom:14px;"><div class="card-title">Sector Map</div><div class="sector-grid" id="sector-grid"></div></div>
+    <div class="card"><div class="card-title">Leads — <span id="sector-filter-label" style="color:var(--accent2)">All Sectors</span></div><div id="sector-leads-table"></div></div>
+  </div>
+
+  <!-- ADD / EDIT LEAD -->
+  <div class="panel" id="panel-add">
+    <div class="card">
+      <div class="card-title" id="form-title">New Lead</div>
+      <div class="form-grid">
+        <div class="form-group"><label>Student Name *</label><input id="f-name" type="text" placeholder="Rahul Kumar"></div>
+        <div class="form-group"><label>Parent Name</label><input id="f-parent" type="text" placeholder="Mr. Kumar"></div>
+        <div class="form-group"><label>Phone Number *</label><input id="f-phone" type="tel" placeholder="9XXXXXXXXX"></div>
+        <div class="form-group"><label>Class / Grade</label>
+          <select id="f-class"><option value="">Select</option><option>Class 8</option><option>Class 9</option><option>Class 10</option><option>Class 11</option><option>Class 12</option><option>Dropper</option></select>
+        </div>
+        <div class="form-group"><label>Sector / Zone *</label><input id="f-sector" type="text" placeholder="Sector 4, Koel Nagar..."></div>
+        <div class="form-group"><label>House / Address</label><input id="f-address" type="text" placeholder="H-12, near park"></div>
+        <div class="form-group"><label>Target Exam</label>
+          <select id="f-exam"><option value="">Select</option><option>JEE</option><option>NEET</option><option>Both</option><option>Foundation</option><option>Not decided</option></select>
+        </div>
+        <div class="form-group"><label>Status *</label>
+          <select id="f-status">
+            <option>Knocked</option><option>Talked</option><option>Number Collected</option>
+            <option>Demo Invited</option><option>Demo Attended</option><option>Enrolled</option><option>Cold</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Visit Date</label><input id="f-date" type="date"></div>
+        <div class="form-group"><label>Follow-up Date</label><input id="f-followup" type="date"></div>
+        <div class="form-group full"><label>Notes / Parent Concerns / Objections</label>
+          <textarea id="f-notes" placeholder="Parent said fees too high. Revisit Thursday evening with result booklet..."></textarea>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="save-btn" onclick="saveLead()">Save Lead</button>
+        <button class="btn btn-secondary" onclick="clearForm()">Clear</button>
+        <button class="btn btn-secondary" onclick="setNav('leads')">Cancel</button>
+      </div>
+      <div id="form-msg" style="margin-top:10px;font-size:12px;"></div>
+    </div>
+  </div>
+
+  <!-- DAILY LOG -->
+  <div class="panel" id="panel-daily">
+    <div class="grid2">
+      <div class="card"><div class="card-title">Today's Numbers</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;" id="daily-kpis"></div></div>
+      <div class="card"><div class="card-title">Follow-ups Due Today</div><div id="followups-today"></div></div>
+    </div>
+    <div class="card"><div class="card-title">Leads Added Today</div><div id="today-leads"></div></div>
+    <div class="card" style="margin-top:14px;"><div class="card-title">Weekly Performance</div><div class="chart-wrap"><canvas id="weekChart"></canvas></div></div>
+  </div>
+</div><!-- end .app -->
+</div><!-- end #main-app -->
+
+<script>
+// ════════════════════════════════════════════
+//  CONFIG — Replace with your Supabase values
+//  Get these from: supabase.com → Your Project → Settings → API
+// ════════════════════════════════════════════
+const SUPABASE_URL = 'https://wgptybplhunwyxnlrfda.supabase.co/rest/v1/';        // e.g. https://abcxyz.supabase.co
+const SUPABASE_ANON_KEY = 'sb_publishable_dTAhPrOjCTRH767AyMh0eg_RVUyIGhP'; // long string starting with eyJ...
+
+// ════════════════════════════════════════════
+//  INIT SUPABASE
+// ════════════════════════════════════════════
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ════════════════════════════════════════════
+//  CONSTANTS
+// ════════════════════════════════════════════
+const STATUSES = ['Knocked','Talked','Number Collected','Demo Invited','Demo Attended','Enrolled','Cold'];
+const STATUS_COLORS = {
+  'Knocked':'#4f8ef7','Talked':'#00e5a0','Number Collected':'#f7c94f',
+  'Demo Invited':'#b06ef7','Demo Attended':'#ff9f4a','Enrolled':'#ff6b4a','Cold':'#4a5068'
+};
+const PIPE_ICONS = {
+  'Knocked':'🚪','Talked':'💬','Number Collected':'📱',
+  'Demo Invited':'📋','Demo Attended':'🎓','Enrolled':'✅','Cold':'❄️'
+};
+
+let leadsCache = [];
+let editId = null;
+let sectorFilter = null;
+let chartInstances = {};
+let currentUser = null;
+
+// ════════════════════════════════════════════
+//  AUTH
+// ════════════════════════════════════════════
+async function initAuth() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    currentUser = session.user;
+    showApp();
+  } else {
+    document.getElementById('login-screen').style.display = 'flex';
+  }
+}
+
+async function loginUser() {
+  const email = document.getElementById('li-email').value.trim();
+  const pass  = document.getElementById('li-pass').value;
+  const btn   = document.getElementById('login-btn');
+  if (!email || !pass) return showLoginError('Enter email and password.');
+  btn.disabled = true; btn.textContent = 'Signing in...';
+  const { error } = await sb.auth.signInWithPassword({ email, password: pass });
+  btn.disabled = false; btn.textContent = 'Sign In';
+  if (error) return showLoginError(error.message);
+  const { data: { session } } = await sb.auth.getSession();
+  currentUser = session.user;
+  showApp();
+}
+
+async function signupUser() {
+  const email = document.getElementById('li-email').value.trim();
+  const pass  = document.getElementById('li-pass').value;
+  const name  = document.getElementById('su-name').value.trim();
+  if (!email || !pass || !name) return showLoginError('Fill all fields including your name.');
+  const { error } = await sb.auth.signUp({ email, password: pass, options: { data: { full_name: name } } });
+  if (error) return showLoginError(error.message);
+  showLoginError('✓ Account created! Check your email to confirm, then sign in.', true);
+}
+
+async function logoutUser() {
+  await sb.auth.signOut();
+  currentUser = null;
+  document.getElementById('main-app').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('li-pass').value = '';
+}
+
+function showLoginError(msg, success=false) {
+  const el = document.getElementById('login-error');
+  el.textContent = msg;
+  el.style.display = 'block';
+  el.style.color = success ? 'var(--accent2)' : 'var(--accent3)';
+  el.style.background = success ? '#0d2318' : '#2d1010';
+}
+
+function toggleSignup() {
+  const s = document.getElementById('signup-section');
+  s.style.display = s.style.display === 'none' ? 'block' : 'none';
+}
+
+function showApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('main-app').style.display = 'block';
+  const name = currentUser?.user_metadata?.full_name || currentUser?.email || 'User';
+  document.getElementById('user-pill').textContent = '👤 ' + name;
+  document.getElementById('datebadge').textContent =
+    new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  document.getElementById('f-date').value = todayStr();
+  loadLeads().then(() => renderDashboard());
+}
+
+// ════════════════════════════════════════════
+//  DATA — Supabase CRUD
+// ════════════════════════════════════════════
+async function loadLeads() {
+  const { data, error } = await sb.from('leads').select('*').order('created_at', { ascending: false });
+  if (error) { console.error(error); return; }
+  leadsCache = data || [];
+}
+
+async function insertLead(lead) {
+  const { data, error } = await sb.from('leads').insert([lead]).select();
+  if (error) throw error;
+  return data[0];
+}
+
+async function updateLeadDB(id, lead) {
+  const { error } = await sb.from('leads').update(lead).eq('id', id);
+  if (error) throw error;
+}
+
+async function deleteLeadDB(id) {
+  const { error } = await sb.from('leads').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ════════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════════
+function todayStr() { return new Date().toISOString().split('T')[0]; }
+function fmtDate(d) {
+  if (!d) return '—';
+  return new Date(d + 'T12:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short'});
+}
+function statusBadge(s) {
+  const cls = {
+    'Knocked':'b-knocked','Talked':'b-talked','Number Collected':'b-number',
+    'Demo Invited':'b-demo','Demo Attended':'b-attended','Enrolled':'b-enrolled','Cold':'b-cold'
+  };
+  return `<span class="badge ${cls[s]||'b-cold'}">${s}</span>`;
+}
+
+// ════════════════════════════════════════════
+//  NAVIGATION
+// ════════════════════════════════════════════
+function setNav(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('show'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('show');
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    if (b.getAttribute('onclick')?.includes("'" + id + "'")) b.classList.add('active');
+  });
+  loadLeads().then(() => {
+    if (id === 'dashboard') renderDashboard();
+    if (id === 'leads')     renderLeads();
+    if (id === 'sectors')   renderSectors();
+    if (id === 'daily')     renderDaily();
+  });
+}
+
+// ════════════════════════════════════════════
+//  DASHBOARD
+// ════════════════════════════════════════════
+function renderDashboard() {
+  const leads = leadsCache;
+  const t = todayStr();
+  const total    = leads.length;
+  const enrolled = leads.filter(l => l.status === 'Enrolled').length;
+  const demoDone = leads.filter(l => ['Demo Attended','Enrolled'].includes(l.status)).length;
+  const fuToday  = leads.filter(l => l.followup_date === t).length;
+  const addedToday = leads.filter(l => (l.visit_date || l.created_at?.slice(0,10)) === t).length;
+
+  document.getElementById('kpi-row').innerHTML = `
+    <div class="kpi k1"><div class="kpi-n">${total}</div><div class="kpi-l">Total Leads</div></div>
+    <div class="kpi k2"><div class="kpi-n">${enrolled}</div><div class="kpi-l">Enrolled</div></div>
+    <div class="kpi k3"><div class="kpi-n">${demoDone}</div><div class="kpi-l">Demo Done</div></div>
+    <div class="kpi k4"><div class="kpi-n">${fuToday}</div><div class="kpi-l">Follow-ups Today</div></div>
+    <div class="kpi k5"><div class="kpi-n">${addedToday}</div><div class="kpi-l">Added Today</div></div>`;
+
+  // Funnel
+  const fData = STATUSES.slice(0,-1).map(s => ({ s, c: leads.filter(l => l.status === s).length }));
+  const maxF = Math.max(...fData.map(f => f.c), 1);
+  document.getElementById('funnel').innerHTML = fData.map(f => `
+    <div class="f-row">
+      <div class="f-label">${f.s}</div>
+      <div class="f-bar-wrap">
+        <div class="f-bar" style="width:${Math.max(6, f.c/maxF*100)}%;background:${STATUS_COLORS[f.s]}33;border-left:3px solid ${STATUS_COLORS[f.s]}">${f.c||''}</div>
+      </div>
+      <div class="f-count" style="color:${STATUS_COLORS[f.s]}">${f.c}</div>
+    </div>`).join('');
+
+  // Pipeline
+  document.getElementById('pipeline').innerHTML = STATUSES.map(s => {
+    const c = leads.filter(l => l.status === s).length;
+    return `<div class="pipe-stage">
+      <div class="pipe-icon" style="background:${STATUS_COLORS[s]}22">${PIPE_ICONS[s]}</div>
+      <div class="pipe-name">${s}</div>
+      <div><div class="pipe-n" style="color:${STATUS_COLORS[s]}">${c}</div>
+      <div class="pipe-pct">${total ? Math.round(c/total*100) : 0}%</div></div>
+    </div>`;
+  }).join('');
+
+  // Sector chart
+  const sc = {};
+  leads.forEach(l => { if(l.sector) sc[l.sector] = (sc[l.sector]||0)+1; });
+  const sLabels = Object.keys(sc).sort((a,b)=>sc[b]-sc[a]).slice(0,8);
+  if (chartInstances.sector) chartInstances.sector.destroy();
+  chartInstances.sector = new Chart(document.getElementById('sectorChart').getContext('2d'),{
+    type:'bar',
+    data:{labels:sLabels,datasets:[{data:sLabels.map(s=>sc[s]),backgroundColor:sLabels.map((_,i)=>`hsl(${210+i*22},70%,55%)`),borderRadius:5,borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:'#8890a4',font:{size:10}},grid:{display:false}},
+              y:{ticks:{color:'#8890a4',font:{size:10},stepSize:1},grid:{color:'#1e2330'}}}}
+  });
+
+  // Week heatmap
+  const wk = Array(7).fill(0);
+  const now = new Date();
+  leads.forEach(l => {
+    const d = new Date((l.visit_date || l.created_at?.slice(0,10)) + 'T12:00:00');
+    const diff = Math.floor((now - d)/(86400000));
+    if (diff >= 0 && diff < 7) wk[6-diff]++;
+  });
+  const maxW = Math.max(...wk, 1);
+  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  document.getElementById('weekActivity').innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px;">
+      ${days.map(d=>`<div style="text-align:center;font-size:9px;font-family:var(--font-m);color:var(--text3)">${d}</div>`).join('')}
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">
+      ${wk.map(v=>`<div style="aspect-ratio:1;border-radius:5px;background:rgba(79,142,247,${v?Math.max(.15,v/maxW):0});display:flex;align-items:center;justify-content:center;font-size:11px;font-family:var(--font-m);color:${v?'#fff':'var(--text3)'}">${v||''}</div>`).join('')}
+    </div>
+    <div style="margin-top:10px;font-size:11px;color:var(--text3);font-family:var(--font-m)">Total this week: ${wk.reduce((a,b)=>a+b,0)} leads</div>`;
+
+  // Recent leads
+  const recent = leads.slice(0,5);
+  document.getElementById('recent-table').innerHTML = recent.length ? `
+    <table class="tbl">
+      <tr><th>Name</th><th>Sector</th><th>Status</th><th>Follow-up</th><th></th></tr>
+      ${recent.map(l=>`<tr>
+        <td><div class="name">${l.name}</div><div style="font-size:10px;color:var(--text3)">${l.student_class||''}</div></td>
+        <td style="font-family:var(--font-m);font-size:11px">${l.sector||'—'}</td>
+        <td>${statusBadge(l.status)}</td>
+        <td style="font-family:var(--font-m);font-size:11px;color:${l.followup_date===t?'var(--accent4)':'var(--text2)'}">${fmtDate(l.followup_date)}</td>
+        <td><button class="btn btn-secondary btn-sm" onclick="editLead(${l.id})">Edit</button></td>
+      </tr>`).join('')}
+    </table>` : '<div class="empty">No leads yet. Add your first one!</div>';
+}
+
+// ════════════════════════════════════════════
+//  ALL LEADS
+// ════════════════════════════════════════════
+function renderLeads() {
+  const leads = leadsCache;
+  const search  = document.getElementById('search-input')?.value.toLowerCase() || '';
+  const statusF = document.getElementById('filter-status')?.value || '';
+  const sectorF = document.getElementById('filter-sector')?.value || '';
+
+  // populate sector dropdown
+  const sectors = [...new Set(leads.map(l=>l.sector).filter(Boolean))].sort();
+  const sf = document.getElementById('filter-sector');
+  const cur = sf.value;
+  sf.innerHTML = '<option value="">All Sectors</option>' + sectors.map(s=>`<option ${s===cur?'selected':''}>${s}</option>`).join('');
+
+  let f = leads;
+  if (search)  f = f.filter(l => (l.name+l.phone+l.sector+(l.parent_name||'')).toLowerCase().includes(search));
+  if (statusF) f = f.filter(l => l.status === statusF);
+  if (sectorF) f = f.filter(l => l.sector === sectorF);
+
+  document.getElementById('leads-table-wrap').innerHTML = f.length ? `
+    <table class="tbl">
+      <tr><th>Name</th><th>Phone</th><th>Sector</th><th>Class</th><th>Exam</th><th>Status</th><th>Follow-up</th><th>By</th><th>Actions</th></tr>
+      ${f.map(l=>`<tr>
+        <td><div class="name">${l.name}</div><div style="font-size:10px;color:var(--text3)">${l.parent_name||''}</div></td>
+        <td style="font-family:var(--font-m);font-size:11px">${l.phone}</td>
+        <td style="font-family:var(--font-m);font-size:11px">${l.sector||'—'}</td>
+        <td style="font-size:11px">${l.student_class||'—'}</td>
+        <td style="font-size:11px">${l.exam||'—'}</td>
+        <td>${statusBadge(l.status)}</td>
+        <td style="font-family:var(--font-m);font-size:11px;color:${l.followup_date===todayStr()?'var(--accent4)':'var(--text2)'}">${fmtDate(l.followup_date)}</td>
+        <td style="font-size:10px;color:var(--text3)">${l.added_by||'—'}</td>
+        <td><div style="display:flex;gap:4px">
+          <button class="btn btn-secondary btn-sm" onclick="editLead(${l.id})">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteLead(${l.id})">Del</button>
+        </div></td>
+      </tr>`).join('')}
+    </table>` : '<div class="empty">No leads match your filters.</div>';
+}
+
+// ════════════════════════════════════════════
+//  SECTORS
+// ════════════════════════════════════════════
+function renderSectors() {
+  const leads = leadsCache;
+  const sc = {};
+  leads.forEach(l => { if(l.sector) sc[l.sector]=(sc[l.sector]||0)+1; });
+  document.getElementById('sector-grid').innerHTML =
+    Object.keys(sc).sort().map(s => {
+      const c = sc[s];
+      const dot = c>=4?'dot-high':c>=2?'dot-mid':'dot-low';
+      return `<div class="sector-tile ${sectorFilter===s?'active':''}" onclick="filterBySector('${s}')">
+        <div class="s-dot ${dot}"></div><div class="s-name">${s}</div><div class="s-count">${c} lead${c!==1?'s':''}</div>
+      </div>`;
+    }).join('') +
+    `<div class="sector-tile" onclick="filterBySector(null)" style="border-style:dashed">
+      <div class="s-dot dot-none"></div><div class="s-name" style="color:var(--text3)">All</div><div class="s-count">Show all</div>
+    </div>`;
+  renderSectorLeads();
+}
+
+function filterBySector(s) { sectorFilter = s; renderSectors(); }
+
+function renderSectorLeads() {
+  const f = sectorFilter ? leadsCache.filter(l=>l.sector===sectorFilter) : leadsCache;
+  document.getElementById('sector-filter-label').textContent = sectorFilter || 'All Sectors';
+  document.getElementById('sector-leads-table').innerHTML = f.length ? `
+    <table class="tbl">
+      <tr><th>Name</th><th>Phone</th><th>Class</th><th>Status</th><th>Notes</th><th></th></tr>
+      ${f.map(l=>`<tr>
+        <td class="name">${l.name}</td>
+        <td style="font-family:var(--font-m);font-size:11px">${l.phone}</td>
+        <td style="font-size:11px">${l.student_class||'—'}</td>
+        <td>${statusBadge(l.status)}</td>
+        <td style="font-size:11px;color:var(--text3);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l.notes||'—'}</td>
+        <td><button class="btn btn-secondary btn-sm" onclick="editLead(${l.id})">Edit</button></td>
+      </tr>`).join('')}
+    </table>` : '<div class="empty">No leads in this sector.</div>';
+}
+
+// ════════════════════════════════════════════
+//  ADD / EDIT LEAD
+// ════════════════════════════════════════════
+async function saveLead() {
+  const name   = document.getElementById('f-name').value.trim();
+  const phone  = document.getElementById('f-phone').value.trim();
+  const sector = document.getElementById('f-sector').value.trim();
+  if (!name || !phone || !sector) {
+    document.getElementById('form-msg').innerHTML = '<span style="color:var(--accent3)">⚠ Name, Phone, and Sector are required.</span>';
+    return;
+  }
+  const btn = document.getElementById('save-btn');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  const lead = {
+    name, phone, sector,
+    parent_name:  document.getElementById('f-parent').value.trim(),
+    student_class:document.getElementById('f-class').value,
+    address:      document.getElementById('f-address').value.trim(),
+    exam:         document.getElementById('f-exam').value,
+    status:       document.getElementById('f-status').value,
+    visit_date:   document.getElementById('f-date').value || todayStr(),
+    followup_date:document.getElementById('f-followup').value || null,
+    notes:        document.getElementById('f-notes').value.trim(),
+    added_by:     currentUser?.user_metadata?.full_name || currentUser?.email || '',
+  };
+  try {
+    if (editId) {
+      await updateLeadDB(editId, lead);
+    } else {
+      await insertLead(lead);
+    }
+    document.getElementById('form-msg').innerHTML = '<span style="color:var(--accent2)">✓ Saved successfully!</span>';
+    await loadLeads();
+    setTimeout(() => { clearForm(); setNav('leads'); }, 800);
+  } catch(e) {
+    document.getElementById('form-msg').innerHTML = `<span style="color:var(--accent3)">Error: ${e.message}</span>`;
+  }
+  btn.disabled = false; btn.textContent = 'Save Lead';
+}
+
+function clearForm() {
+  editId = null;
+  ['f-name','f-parent','f-phone','f-address','f-notes'].forEach(id => document.getElementById(id).value = '');
+  ['f-class','f-exam'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-status').value = 'Knocked';
+  document.getElementById('f-date').value = todayStr();
+  document.getElementById('f-followup').value = '';
+  document.getElementById('form-title').textContent = 'New Lead';
+  document.getElementById('form-msg').innerHTML = '';
+}
+
+function editLead(id) {
+  const l = leadsCache.find(x => x.id === id);
+  if (!l) return;
+  editId = id;
+  document.getElementById('f-name').value    = l.name || '';
+  document.getElementById('f-parent').value  = l.parent_name || '';
+  document.getElementById('f-phone').value   = l.phone || '';
+  document.getElementById('f-class').value   = l.student_class || '';
+  document.getElementById('f-sector').value  = l.sector || '';
+  document.getElementById('f-address').value = l.address || '';
+  document.getElementById('f-exam').value    = l.exam || '';
+  document.getElementById('f-status').value  = l.status || 'Knocked';
+  document.getElementById('f-date').value    = l.visit_date || todayStr();
+  document.getElementById('f-followup').value= l.followup_date || '';
+  document.getElementById('f-notes').value   = l.notes || '';
+  document.getElementById('form-title').textContent = 'Edit Lead — ' + l.name;
+  setNav('add');
+}
+
+async function deleteLead(id) {
+  if (!confirm('Delete this lead? This cannot be undone.')) return;
+  await deleteLeadDB(id);
+  await loadLeads();
+  renderLeads();
+}
+
+// ════════════════════════════════════════════
+//  DAILY LOG
+// ════════════════════════════════════════════
+function renderDaily() {
+  const leads = leadsCache;
+  const t = todayStr();
+  const todayLeads = leads.filter(l => (l.visit_date || l.created_at?.slice(0,10)) === t);
+  const followups  = leads.filter(l => l.followup_date === t);
+  const enrolled   = leads.filter(l => l.status === 'Enrolled').length;
+  const demoToday  = todayLeads.filter(l => ['Demo Attended','Demo Invited'].includes(l.status)).length;
+
+  document.getElementById('daily-kpis').innerHTML = `
+    <div class="kpi k1" style="margin:0"><div class="kpi-n">${todayLeads.length}</div><div class="kpi-l">Added Today</div></div>
+    <div class="kpi k2" style="margin:0"><div class="kpi-n">${followups.length}</div><div class="kpi-l">Follow-ups</div></div>
+    <div class="kpi k3" style="margin:0"><div class="kpi-n">${demoToday}</div><div class="kpi-l">Demo Today</div></div>
+    <div class="kpi k4" style="margin:0"><div class="kpi-n">${enrolled}</div><div class="kpi-l">Total Enrolled</div></div>`;
+
+  document.getElementById('followups-today').innerHTML = followups.length ? `
+    <table class="tbl">
+      <tr><th>Name</th><th>Sector</th><th>Status</th><th>Phone</th><th></th></tr>
+      ${followups.map(l=>`<tr>
+        <td class="name">${l.name}</td>
+        <td style="font-size:11px;font-family:var(--font-m)">${l.sector||'—'}</td>
+        <td>${statusBadge(l.status)}</td>
+        <td style="font-size:11px;font-family:var(--font-m)">${l.phone}</td>
+        <td><button class="btn btn-secondary btn-sm" onclick="editLead(${l.id})">Update</button></td>
+      </tr>`).join('')}
+    </table>` : '<div class="empty" style="padding:16px">No follow-ups due today 🎉</div>';
+
+  document.getElementById('today-leads').innerHTML = todayLeads.length ? `
+    <table class="tbl">
+      <tr><th>Name</th><th>Sector</th><th>Status</th><th>Exam</th><th>Notes</th><th>By</th></tr>
+      ${todayLeads.map(l=>`<tr>
+        <td class="name">${l.name}</td>
+        <td style="font-size:11px;font-family:var(--font-m)">${l.sector||'—'}</td>
+        <td>${statusBadge(l.status)}</td>
+        <td style="font-size:11px">${l.exam||'—'}</td>
+        <td style="font-size:11px;color:var(--text3)">${l.notes||'—'}</td>
+        <td style="font-size:10px;color:var(--text3)">${l.added_by||'—'}</td>
+      </tr>`).join('')}
+    </table>` : '<div class="empty" style="padding:16px">No leads added today yet.</div>';
+
+  // Weekly chart
+  const wk = Array(7).fill(0), en = Array(7).fill(0);
+  const now = new Date();
+  leads.forEach(l => {
+    const d = new Date((l.visit_date||l.created_at?.slice(0,10))+'T12:00:00');
+    const diff = Math.floor((now-d)/86400000);
+    if (diff>=0&&diff<7) { wk[6-diff]++; if(l.status==='Enrolled') en[6-diff]++; }
+  });
+  if (chartInstances.week) chartInstances.week.destroy();
+  chartInstances.week = new Chart(document.getElementById('weekChart').getContext('2d'),{
+    type:'line',
+    data:{labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],datasets:[
+      {label:'Leads Added',data:wk,borderColor:'#4f8ef7',backgroundColor:'rgba(79,142,247,.1)',fill:true,tension:.4,pointBackgroundColor:'#4f8ef7',pointRadius:4},
+      {label:'Enrolled',data:en,borderColor:'#ff6b4a',backgroundColor:'rgba(255,107,74,.1)',fill:true,tension:.4,pointBackgroundColor:'#ff6b4a',pointRadius:4}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#8890a4',font:{size:11}}}},
+      scales:{x:{ticks:{color:'#8890a4',font:{size:10}},grid:{color:'#1e2330'}},
+              y:{ticks:{color:'#8890a4',font:{size:10},stepSize:1},grid:{color:'#1e2330'}}}}
+  });
+}
+
+// ════════════════════════════════════════════
+//  EXPORT CSV
+// ════════════════════════════════════════════
+function exportCSV() {
+  const headers = ['Name','Parent','Phone','Class','Sector','Address','Exam','Status','Visit Date','Follow-up','Notes','Added By'];
+  const rows = leadsCache.map(l => [
+    l.name, l.parent_name, l.phone, l.student_class, l.sector,
+    l.address, l.exam, l.status, l.visit_date, l.followup_date,
+    (l.notes||'').replace(/,/g,';'), l.added_by
+  ]);
+  const csv = [headers,...rows].map(r=>r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'AXIS_Leads_' + todayStr() + '.csv';
+  a.click();
+}
+
+// ════════════════════════════════════════════
+//  START
+// ════════════════════════════════════════════
+initAuth();
+</script>
+</body>
+</html>
